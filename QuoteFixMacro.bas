@@ -167,8 +167,16 @@ Private Const LABELS_FROM               As String = " from von de da van fra od 
 Private Const LABELS_SUBJECT            As String = " subject betreff objet oggetto onderwerp asunto assunto emne temat aihe "
 'Labels of the date line of such a header, which some programs put behind the subject
 Private Const LABELS_DATE               As String = " sent date datum gesendet envoye inviato enviado verzonden sendt skickat "
-'The last word of a one-line attribution ("01.10.2026 16:15 - Firstname Lastname schrieb:")
+'The word for "wrote" within a one-line attribution ("01.10.2026 16:15 - Firstname Lastname schrieb:")
 Private Const WORDS_WROTE               As String = " wrote schrieb schreef skrev scrisse kirjoitti "
+'The word in front of the date of a one-line attribution ("On 2 Dec 2026, at 03:45, Art Ross wrote:")
+Private Const WORDS_ON                  As String = " on am op den "
+'Words connecting the parts of such a date ("2 Dec 2026, at 03:45"), which keep it from being parsed
+Private Const WORDS_AT                  As String = " at um uhr kl. ore alle "
+'Words marking the half of the day behind the time of such a date ("Dec 2, 2026 at 3:45 AM")
+Private Const WORDS_AM_PM               As String = " am pm "
+'A sender within such an attribution consists of at most this number of words (name, title, and address)
+Private Const MAX_ATTRIBUTION_SENDER_WORDS As Long = 6
 'A header has at most this number of lines
 Private Const MAX_HEADER_LINES          As Long = 8
 
@@ -816,35 +824,34 @@ Private Function HeaderLine(ByVal row As String) As String
 End Function
 
 'Description:
-'   Checks whether the row is the one-line attribution which ticket systems write above a quoted mail
-'   without prefixing it: "01.10.2026 16:15 - Firstname Lastname schrieb:" (or "wrote:")
+'   Checks whether the row is a one-line attribution which a mail program writes above a quoted mail:
+'   "On 2 Dec 2026, at 03:45, Firstname Lastname <address> wrote:" (Apple Mail, mobile programs),
+'   "Am 02.12.2026 um 03:45 schrieb Firstname Lastname <address>:" (German programs), or
+'   "01.10.2026 16:15 - Firstname Lastname schrieb:" (ticket systems)
 'Returns:
 '   True if it is one. Then, condensedHeader is the line replacing it
 Private Function TryCondenseAttribution(ByVal row As String, ByRef condensedHeader As String) As Boolean
     Dim line As String
     line = HeaderLine(row)
     If Right$(line, 1) <> ":" Then Exit Function
-
-    Dim posSeparator As Long
-    posSeparator = InStr(line, " - ")
-    If posSeparator = 0 Then Exit Function
+    'the colon at the end belongs neither to the sender nor to the date
+    line = Left$(line, Len(line) - 1)
 
     Dim sDate As String
-    sDate = Left$(line, posSeparator - 1)
+    Dim sender As String
+    If Not TrySplitAttribution(line, sDate, sender) Then Exit Function
+    sDate = AttributionDate(sDate)
     If Not IsDateLike(sDate) Then Exit Function
-
-    'the rest: "Firstname Lastname schrieb"
-    Dim rest As String
-    rest = Mid$(line, posSeparator + 3, Len(line) - posSeparator - 3)
-    Dim posLastWord As Long
-    posLastWord = InStrRev(rest, " ")
-    If posLastWord = 0 Then Exit Function
-    If Not IsListedLabel(Mid$(rest, posLastWord + 1), WORDS_WROTE) Then Exit Function
 
     Dim senderRaw As String
     Dim senderEmail As String
-    SplitSender Left$(rest, posLastWord - 1), senderRaw, senderEmail
+    SplitSender sender, senderRaw, senderEmail
     If Len(senderRaw) = 0 Then Exit Function
+    'a sender named without its address starts with a name, not with an ordinary word
+    '("On 15 January 2026 the committee wrote:" is a sentence, not an attribution)
+    If Len(senderEmail) = 0 Then
+        If FirstWord(senderRaw) = LCase$(FirstWord(senderRaw)) Then Exit Function
+    End If
     Dim senderName As String
     Dim firstName As String
     Dim lastName As String
@@ -857,6 +864,141 @@ Private Function TryCondenseAttribution(ByVal row As String, ByRef condensedHead
     condensedHeader = Replace$(condensedHeader, PATTERN_RECIPIENTS, vbNullString)
 
     TryCondenseAttribution = True
+End Function
+
+'Description:
+'   Splits a one-line attribution (without the colon at its end) into its date and its sender ("Name <address>")
+'   The line starts with the word in front of the date ("On", "Am") or with the date itself
+'   The sender stands in front of the word for "wrote" ("..., Art Ross <art@example.org> wrote")
+'   or behind it ("... schrieb Art Ross <art@example.org>")
+'Returns:
+'   True if the line is built that way. Then, sDate is its date, and sender its sender
+Private Function TrySplitAttribution(ByVal line As String, ByRef sDate As String, ByRef sender As String) As Boolean
+    Dim words() As String
+    words = Split(line, " ")
+
+    Dim first As Long
+    first = LBound(words)
+    If IsListedLabel(words(first), WORDS_ON) Then
+        first = first + 1
+    ElseIf Not IsDigit(Left$(words(first), 1)) Then
+        Exit Function
+    End If
+    If first > UBound(words) Then Exit Function
+
+    'the word for "wrote" stands between the date and the sender, or behind both
+    Dim posWrote As Long
+    posWrote = -1
+    Dim i As Long
+    For i = first To UBound(words)
+        If IsListedLabel(WordWithoutPunctuation(words(i)), WORDS_WROTE) Then
+            posWrote = i
+            Exit For
+        End If
+    Next
+    If posWrote < 0 Then Exit Function
+
+    Dim senderStart As Long
+    Dim senderEnd As Long
+    If posWrote = UBound(words) Then
+        'the sender stands behind the date, which ends with its time or its year
+        Dim dateEnd As Long
+        dateEnd = first - 1
+        For i = first To posWrote - 1
+            If IsTimeLike(words(i)) Or IsYearLike(words(i)) Then
+                dateEnd = i
+            ElseIf (dateEnd = i - 1) And IsListedLabel(WordWithoutPunctuation(words(i)), WORDS_AM_PM) Then
+                dateEnd = i
+            End If
+        Next
+        If dateEnd < first Then Exit Function
+        sDate = JoinWords(words, first, dateEnd)
+        senderStart = dateEnd + 1
+        senderEnd = posWrote - 1
+    Else
+        sDate = JoinWords(words, first, posWrote - 1)
+        senderStart = posWrote + 1
+        senderEnd = UBound(words)
+    End If
+    If senderStart > senderEnd Then Exit Function
+    If senderEnd - senderStart + 1 > MAX_ATTRIBUTION_SENDER_WORDS Then Exit Function
+
+    sender = JoinWords(words, senderStart, senderEnd)
+    'a separator in front of the sender ("16:15 - Art Ross schrieb") is no part of its name
+    Do While Len(sender) > 0
+        If InStr("-,", Left$(sender, 1)) = 0 Then Exit Do
+        sender = Trim$(Mid$(sender, 2))
+    Loop
+
+    TrySplitAttribution = (Len(sender) > 0)
+End Function
+
+'Description:
+'   The date of a one-line attribution without the words and commas keeping it from being parsed
+'   ("2 Dec 2026, at 03:45" becomes "2 Dec 2026 03:45"); the comma behind a weekday is left
+Private Function AttributionDate(ByVal sDate As String) As String
+    Dim res As String
+    res = " " & sDate & " "
+
+    Dim connectors() As String
+    connectors = Split(Trim$(WORDS_AT), " ")
+    Dim i As Long
+    For i = LBound(connectors) To UBound(connectors)
+        Do While InStr(1, res, " " & connectors(i) & " ", vbTextCompare) > 0
+            Dim posConnector As Long
+            posConnector = InStr(1, res, " " & connectors(i) & " ", vbTextCompare)
+            res = Left$(res, posConnector) & Mid$(res, posConnector + Len(connectors(i)) + 2)
+        Loop
+    Next
+    res = Trim$(res)
+
+    'the text in front of the first comma is a weekday if it contains no digit ("Mon, Dec 2, 2026 3:45 AM")
+    Dim weekday As String
+    Dim posFirstComma As Long
+    posFirstComma = InStr(res, ",")
+    If posFirstComma > 0 Then
+        If Not (Left$(res, posFirstComma - 1) Like "*#*") Then
+            weekday = Left$(res, posFirstComma)
+            res = Mid$(res, posFirstComma + 1)
+        End If
+    End If
+
+    AttributionDate = Trim$(weekday & Replace$(res, ",", vbNullString))
+End Function
+
+'The word without the punctuation at its end ("03:45," becomes "03:45")
+Private Function WordWithoutPunctuation(ByVal word As String) As String
+    WordWithoutPunctuation = word
+    Do While Len(WordWithoutPunctuation) > 0
+        If InStr(",;.", Right$(WordWithoutPunctuation, 1)) = 0 Then Exit Do
+        WordWithoutPunctuation = Left$(WordWithoutPunctuation, Len(WordWithoutPunctuation) - 1)
+    Loop
+End Function
+
+'True if the word is a time ("03:45")
+Private Function IsTimeLike(ByVal word As String) As Boolean
+    IsTimeLike = (WordWithoutPunctuation(word) Like "*#:#*")
+End Function
+
+'True if the word is a year ("2026")
+Private Function IsYearLike(ByVal word As String) As Boolean
+    IsYearLike = (WordWithoutPunctuation(word) Like "####")
+End Function
+
+Private Function IsDigit(ByVal c As String) As Boolean
+    If Len(c) = 0 Then Exit Function
+    IsDigit = (c Like "[0-9]")
+End Function
+
+'The words from first to last, separated by spaces
+Private Function JoinWords(ByRef words() As String, ByVal first As Long, ByVal last As Long) As String
+    Dim i As Long
+    For i = first To last
+        If (Len(JoinWords) > 0) And (Len(words(i)) > 0) Then
+            JoinWords = JoinWords & " "
+        End If
+        JoinWords = JoinWords & words(i)
+    Next
 End Function
 
 'Returns the quote level of the next row with text behind start, or the level of start if there is none

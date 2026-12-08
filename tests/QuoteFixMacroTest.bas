@@ -340,6 +340,63 @@ TestFail:
 End Sub
 
 '@TestMethod("reformat")
+Private Sub wrapTakesTheRestOfTheParagraphWithIt()
+    On Error GoTo TestFail
+
+    'the quote prefix makes the line too long: its last words move down and take the line below with them
+    outlookOutput = vbNullString & _
+        "> Hi Adam," & vbNewLine & _
+        "> we still have to book the room for the workshop now, and the caterer wants an" & vbNewLine & _
+        "> answer by Friday." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Cheers," & vbNewLine & _
+        "> Art"
+    expectedResult = vbNullString & _
+        "> Hi Adam," & vbNewLine & _
+        "> we still have to book the room for the workshop now, and the caterer" & vbNewLine & _
+        "> wants an answer by Friday." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Cheers," & vbNewLine & _
+        "> Art"
+
+    Dim processedText As String
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
+
+    Assert.AreEqual expectedResult, processedText
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("reformat")
+Private Sub wrapKeepsAnItemOfAListOnItsOwnLine()
+    On Error GoTo TestFail
+
+    'an item of a list begins a paragraph of its own: it is not pulled up into the item above it
+    outlookOutput = vbNullString & _
+        "> Hi Adam," & vbNewLine & _
+        "> - the room for the workshop has to be booked today, and the caterer wants an" & vbNewLine & _
+        "> - the slides have to be sent to the chair"
+    expectedResult = vbNullString & _
+        "> Hi Adam," & vbNewLine & _
+        "> - the room for the workshop has to be booked today, and the caterer wants" & vbNewLine & _
+        "> an" & vbNewLine & _
+        "> - the slides have to be sent to the chair"
+
+    Dim processedText As String
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
+
+    Assert.AreEqual expectedResult, processedText
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("reformat")
 Private Sub reformatWithoutRepairKeepsInterleavedLines()
     On Error GoTo TestFail
 

@@ -7,6 +7,8 @@ Since 2026-10-02, versions follow [Calendar Versioning](https://calver.org/) in 
 
 ## [Unreleased]
 
+## [2026-12-08] - 2026-12-08
+
 ### Added
 
 * Condensed headers: the one-line attribution which a mail program writes above the mail it quotes is condensed as well: `On 2 Dec 2026, at 03:45, Firstname Lastname <address> wrote:` (Apple Mail and mobile programs), `On Mon, Dec 2, 2026 at 3:45 AM Firstname Lastname <address> wrote:` (Gmail), or `Am 02.12.2026 um 03:45 schrieb Firstname Lastname <address>:` (German programs). The text below such a line starts an older mail, so that its author is known: in colored mode, he keeps his own color instead of getting the one of the quote level.
@@ -239,7 +241,8 @@ Since 2026-10-02, versions follow [Calendar Versioning](https://calver.org/) in 
 
 * First public release
 
-[Unreleased]: https://github.com/macros4outlook/quotefixmacro/compare/v2026-10-09...HEAD
+[Unreleased]: https://github.com/macros4outlook/quotefixmacro/compare/v2026-12-08...HEAD
+[2026-12-08]: https://github.com/macros4outlook/quotefixmacro/compare/v2026-10-09...v2026-12-08
 [2026-10-09]: https://github.com/macros4outlook/quotefixmacro/compare/v2026-10-02...v2026-10-09
 [2026-10-02]: https://github.com/macros4outlook/quotefixmacro/compare/v1.9...v2026-10-02
 [1.9]: https://github.com/macros4outlook/quotefixmacro/compare/v1.8...v1.9

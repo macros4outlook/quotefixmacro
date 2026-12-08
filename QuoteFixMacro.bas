@@ -1228,57 +1228,119 @@ Private Function FirstWord(ByVal text As String) As String
 End Function
 
 'Description:
-'   Wraps each line being longer than LINE_WRAP_AFTER
-'   Each line is wrapped on its own (it is not joined with the next line), the quote prefix is repeated
+'   Wraps the lines being longer than LINE_WRAP_AFTER, repeating the quote prefix
+'   A line wrapped that way takes the rest of its paragraph with it, so that no word stands
+'   alone on a line while the text of its paragraph continues below it
 '   Words being too long (e.g., links) are not broken
 Private Function WrapLongLines(ByVal text As String) As String
     Dim rows() As String
     rows = Split(text, vbCrLf)
 
-    Dim i As Long
-    For i = LBound(rows) To UBound(rows)
-        If i > LBound(rows) Then
+    Dim first As Long
+    first = LBound(rows)
+    Do While first <= UBound(rows)
+        If first > LBound(rows) Then
             WrapLongLines = WrapLongLines & vbCrLf
         End If
 
-        If Len(rows(i)) <= LINE_WRAP_AFTER Then
-            WrapLongLines = WrapLongLines & rows(i)
-        Else
-            Dim nesting As NestingType
-            nesting = CalcNesting(rows(i))
-
-            Dim prefix As String
-            If nesting.level = 0 Then
-                prefix = vbNullString
-            Else
-                prefix = CalcPrefix(nesting)
-            End If
-
-            Dim maxLength As Long
-            maxLength = LINE_WRAP_AFTER - Len(prefix)
-            If maxLength < 20 Then
-                'very deep nesting: keep some room for the text
-                maxLength = 20
-            End If
-
-            Dim remaining As String
-            remaining = StripLine(rows(i))
-            Do While Len(remaining) > maxLength
-                'wrap at the last space which still fits
-                Dim breakPos As Long
-                breakPos = InStrRev(remaining, " ", maxLength + 1)
-                If breakPos = 0 Then
-                    'the first word is too long: keep it complete
-                    breakPos = InStr(remaining, " ")
-                    If breakPos = 0 Then Exit Do
-                End If
-
-                WrapLongLines = WrapLongLines & prefix & RTrim$(Left$(remaining, breakPos - 1)) & vbCrLf
-                remaining = LTrim$(Mid$(remaining, breakPos + 1))
+        Dim last As Long
+        last = first
+        If Len(rows(first)) > LINE_WRAP_AFTER Then
+            'the lines below continue the paragraph of the line being wrapped
+            Do While IsWrappedContinuation(rows, last + 1)
+                last = last + 1
             Loop
-            WrapLongLines = WrapLongLines & prefix & remaining
+            WrapLongLines = WrapLongLines & WrappedParagraph(rows, first, last)
+        Else
+            WrapLongLines = WrapLongLines & rows(first)
         End If
+
+        first = last + 1
+    Loop
+End Function
+
+'Description:
+'   The rows from first to last joined to one paragraph, wrapped at LINE_WRAP_AFTER
+'   and quoted like the first of them
+Private Function WrappedParagraph(ByRef rows() As String, ByVal first As Long, ByVal last As Long) As String
+    Dim nesting As NestingType
+    nesting = CalcNesting(rows(first))
+
+    Dim prefix As String
+    If nesting.level > 0 Then
+        prefix = CalcPrefix(nesting)
+    End If
+
+    Dim maxLength As Long
+    maxLength = LINE_WRAP_AFTER - Len(prefix)
+    If maxLength < 20 Then
+        'very deep nesting: keep some room for the text
+        maxLength = 20
+    End If
+
+    Dim remaining As String
+    Dim i As Long
+    For i = first To last
+        If Len(remaining) > 0 Then
+            remaining = remaining & " "
+        End If
+        remaining = remaining & StripLine(rows(i))
     Next
+
+    Do While Len(remaining) > maxLength
+        'wrap at the last space which still fits
+        Dim breakPos As Long
+        breakPos = InStrRev(remaining, " ", maxLength + 1)
+        If breakPos = 0 Then
+            'the first word is too long: keep it complete
+            breakPos = InStr(remaining, " ")
+            If breakPos = 0 Then Exit Do
+        End If
+
+        WrappedParagraph = WrappedParagraph & prefix & RTrim$(Left$(remaining, breakPos - 1)) & vbCrLf
+        remaining = LTrim$(Mid$(remaining, breakPos + 1))
+    Loop
+
+    WrappedParagraph = WrappedParagraph & prefix & remaining
+End Function
+
+'Description:
+'   Checks whether the row continues the paragraph of the row above it, which was wrapped
+'Returns:
+'   True if it does. A line of another quote level, an empty line, a condensed header, and an
+'   item of a list begin a paragraph of their own, and so does a line which the line above
+'   had room for: that one was not wrapped, it ends where its author ended it
+'   The line above has to look like one a mail program wrapped: a longer one was never wrapped
+'   at all (an HTML mail writes a whole paragraph in one line), so nothing continues it
+Private Function IsWrappedContinuation(ByRef rows() As String, ByVal row As Long) As Boolean
+    If row > UBound(rows) Then Exit Function
+    If row - 1 < LBound(rows) Then Exit Function
+
+    Dim line As String
+    line = StripLine(rows(row))
+    If Len(line) = 0 Then Exit Function
+
+    If CalcNesting(rows(row)).total <> CalcNesting(rows(row - 1)).total Then Exit Function
+
+    If Len(rows(row - 1)) > MAX_HARD_WRAP_WIDTH Then Exit Function
+
+    If line Like CondensedHeaderPattern() Then Exit Function
+    If IsListItem(line) Then Exit Function
+
+    '10: the same rough heuristics as for the wraps of Outlook
+    IsWrappedContinuation = (Len(rows(row - 1)) > LINE_WRAP_AFTER - Len(FirstWord(line)) - 10)
+End Function
+
+'True if the line begins with the marker of a list item ("- text", "* text", "1. text", "2) text")
+Private Function IsListItem(ByVal line As String) As Boolean
+    If Len(line) = 0 Then Exit Function
+
+    If InStr("-*", Left$(line, 1)) > 0 Then
+        IsListItem = (Mid$(line, 2, 1) = " ")
+        Exit Function
+    End If
+
+    IsListItem = (line Like "#[.)] *") Or (line Like "##[.)] *")
 End Function
 
 'Reformat text to correct broken wrap inserted by Outlook.

@@ -13,6 +13,7 @@ Since 2026-10-02, versions follow [Calendar Versioning](https://calver.org/) in 
 
 ### Fixed
 
+* A quoted line which does not fit into the line width anymore, because the quote prefix has grown, takes the rest of its paragraph with it instead of leaving its last word alone on a line of its own. A line which the line above had room for, an item of a list and a condensed header keep their own line, and a paragraph written as one long line (as HTML mails do) is still wrapped on its own.
 * Colored mode: your own quoted text stays dark gray if the quoted header names you with a title (`Dr. Firstname Lastname`) while your Outlook account name does not. It got the color of another author before, as if somebody else had written it.
 * Colored mode: the text typed behind a space within a quoted line (e.g., after pressing <kbd>Enter</kbd> behind a sentence) is black, not in the color of the quote.
 * Replies to HTML mails: a link whose text is the link itself is not repeated as `<target>` behind its text anymore if the sender's HTML wrapped the long link over several lines. A target wrapped that way does not get a space within it either.

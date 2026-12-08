@@ -984,6 +984,32 @@ TestFail:
 End Sub
 
 '@TestMethod("color")
+Private Sub coloredHtmlOwnTextIsGrayDespiteATitle()
+    On Error GoTo TestFail
+
+    'the quoted header names the user (Adam Swift) with a title, his own name does not
+    outlookOutput = vbNullString & _
+        "Art Ross wrote on 2011-04-07 09:36:" & vbNewLine & _
+        "> Hi Adam," & vbNewLine & _
+        "> Dr. Adam Swift wrote on 2011-04-06 15:12:" & vbNewLine & _
+        ">> is it ok?"
+    expectedResult = vbNullString & _
+        "<html><body><div style=""font-family:Consolas,'Courier New',monospace;font-size:10pt"">" & vbNewLine & _
+        "<p style=""margin:0""><span style=""color:#1F6FB2;font-weight:bold"">Art</span> <span style=""color:#1F6FB2;font-weight:bold"">Ross</span> <span style=""color:#1F6FB2;font-weight:bold"">wrote</span> <span style=""color:#1F6FB2;font-weight:bold"">on</span> <span style=""color:#1F6FB2;font-weight:bold"">2011-04-07</span> <span style=""color:#1F6FB2;font-weight:bold"">09:36:</span>&#8203;</p>" & vbNewLine & _
+        "<p style=""margin:0""><span style=""color:#1F6FB2"">&gt;</span> <span style=""color:#1F6FB2"">Hi</span> <span style=""color:#1F6FB2"">Adam,</span>&#8203;</p>" & vbNewLine & _
+        "<p style=""margin:0""><span style=""color:#555555;font-weight:bold"">&gt;</span> <span style=""color:#555555;font-weight:bold"">Dr.</span> <span style=""color:#555555;font-weight:bold"">Adam</span> <span style=""color:#555555;font-weight:bold"">Swift</span> <span style=""color:#555555;font-weight:bold"">wrote</span> <span style=""color:#555555;font-weight:bold"">on</span> <span style=""color:#555555;font-weight:bold"">2011-04-06</span> <span style=""color:#555555;font-weight:bold"">15:12:</span>&#8203;</p>" & vbNewLine & _
+        "<p style=""margin:0""><span style=""color:#555555"">&gt;&gt;</span> <span style=""color:#555555"">is</span> <span style=""color:#555555"">it</span> <span style=""color:#555555"">ok?</span>&#8203;</p>" & vbNewLine & _
+        "</div></body></html>"
+
+    Assert.AreEqual expectedResult, QuoteFixMacro.TextToColoredHtml(outlookOutput, "Adam Swift")
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("color")
 Private Sub allRecipientsListedByAddressOrDomain()
     On Error GoTo TestFail
 

@@ -7,6 +7,10 @@ Since 2026-10-02, versions follow [Calendar Versioning](https://calver.org/) in 
 
 ## [Unreleased]
 
+### Added
+
+* Condensed headers: the one-line attribution which a mail program writes above the mail it quotes is condensed as well: `On 2 Dec 2026, at 03:45, Firstname Lastname <address> wrote:` (Apple Mail and mobile programs), `On Mon, Dec 2, 2026 at 3:45 AM Firstname Lastname <address> wrote:` (Gmail), or `Am 02.12.2026 um 03:45 schrieb Firstname Lastname <address>:` (German programs). The text below such a line starts an older mail, so that its author is known: in colored mode, he keeps his own color instead of getting the one of the quote level.
+
 ### Fixed
 
 * Colored mode: the text typed behind a space within a quoted line (e.g., after pressing <kbd>Enter</kbd> behind a sentence) is black, not in the color of the quote.

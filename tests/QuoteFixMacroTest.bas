@@ -1123,6 +1123,124 @@ TestFail:
 End Sub
 
 '@TestMethod("condense")
+Private Sub condenseAttributionOfMailProgram()
+    On Error GoTo TestFail
+
+    'Apple Mail and the mail programs of mobile devices write a one-line attribution
+    'above the mail they quote, with the sender in front of "wrote"
+    outlookOutput = vbNullString & _
+        "> Thanks for the update." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> > On 2 Dec 2026, at 03:45, Art Ross <art@example.org> wrote:" & vbNewLine & _
+        "> >" & vbNewLine & _
+        "> > Hi Adam," & vbNewLine & _
+        "> >" & vbNewLine & _
+        "> > please check the numbers."
+    expectedResult = vbNullString & _
+        "> Thanks for the update." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Art Ross wrote on 2026-12-02 03:45:" & vbNewLine & _
+        ">> Hi Adam," & vbNewLine & _
+        ">> " & vbNewLine & _
+        ">> please check the numbers."
+
+    Dim processedText As String
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
+
+    Assert.AreEqual expectedResult, processedText
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("condense")
+Private Sub condenseAttributionWithTimeAndSenderWithoutComma()
+    On Error GoTo TestFail
+
+    'Gmail puts the sender behind the time, without a comma between them
+    outlookOutput = vbNullString & _
+        "> Fine with me." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> On Mon, Dec 2, 2026 at 3:45 AM Art Ross <art@example.org> wrote:" & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Hi Adam," & vbNewLine & _
+        "> " & vbNewLine & _
+        "> please check the numbers."
+    expectedResult = vbNullString & _
+        "> Fine with me." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Art Ross wrote on 2026-12-02 03:45:" & vbNewLine & _
+        ">> Hi Adam," & vbNewLine & _
+        ">> " & vbNewLine & _
+        ">> please check the numbers."
+
+    Dim processedText As String
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
+
+    Assert.AreEqual expectedResult, processedText
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("condense")
+Private Sub condenseAttributionWithSenderBehindTheWord()
+    On Error GoTo TestFail
+
+    'German mail programs write the sender behind "schrieb"
+    'the date is kept as found: it cannot be parsed with an English locale
+    outlookOutput = vbNullString & _
+        "> Passt." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Am 2. Dezember 2026 um 03:45 schrieb Art Ross <art@example.org>:" & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Hallo Adam,"
+    expectedResult = vbNullString & _
+        "> Passt." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> Art Ross wrote on 2. Dezember 2026 03:45:" & vbNewLine & _
+        ">> Hallo Adam,"
+
+    Dim processedText As String
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
+
+    Assert.AreEqual expectedResult, processedText
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("condense")
+Private Sub condenseSentenceIsNoAttribution()
+    On Error GoTo TestFail
+
+    'a sentence ending with a colon is no attribution, even if it names a date and "wrote"
+    outlookOutput = vbNullString & _
+        "> I agree." & vbNewLine & _
+        "> " & vbNewLine & _
+        "> On 15 January 2026 the committee wrote:" & vbNewLine & _
+        "> " & vbNewLine & _
+        "> A summary of the meeting."
+    expectedResult = outlookOutput
+
+    Dim processedText As String
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
+
+    Assert.AreEqual expectedResult, processedText
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("condense")
 Private Sub condenseForwardedMessageWithDateBehindSubject()
     On Error GoTo TestFail
 

@@ -537,3 +537,32 @@ TestFail:
     Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
 End Sub
 
+'@TestMethod("NameWithoutTitle")
+Private Sub nameWithoutTitleDropsTheTitle()
+    On Error GoTo TestFail
+
+    Assert.AreEqual "Firstname Lastname", NameWithoutTitle("Dr. Firstname Lastname")
+    Assert.AreEqual "Firstname Lastname", NameWithoutTitle("Prof. Firstname Lastname")
+    Assert.AreEqual "Firstname Lastname", NameWithoutTitle("Prof. Dr. Firstname Lastname")
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub
+
+'@TestMethod("NameWithoutTitle")
+Private Sub nameWithoutTitleKeepsANameWhichIsNoTitle()
+    On Error GoTo TestFail
+
+    Assert.AreEqual "Firstname Lastname", NameWithoutTitle("Firstname Lastname")
+    'an initial is no title
+    Assert.AreEqual "A. Lastname", NameWithoutTitle("A. Lastname")
+    'a last name may begin like a title
+    Assert.AreEqual "Firstname Drake", NameWithoutTitle("Firstname Drake")
+
+TestExit:
+    Exit Sub
+TestFail:
+    Assert.Fail "Test raised an error: #" & Err.Number & " - " & Err.Description
+End Sub

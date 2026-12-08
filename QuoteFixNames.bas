@@ -8,6 +8,9 @@ Option Private Module
 Private Const LASTNAME_SUFFIXES As String = _
 "II/III/IV/Jr/Jr./Sr/Sr./Esq."
 
+'Titles which Outlook shows in front of the name of a sender, longest first
+Private Const NAME_TITLES As String = "Prof. Dr./Prof./Dr."
+
 'Extracts the name of the sender from the sender's name provided in the email.
 'TODO: Future work is to extract the first name out of the stored Outlook contacts (if that contact exists)
 '
@@ -238,6 +241,25 @@ Public Sub getNamesOutOfString(ByVal originalName As String, ByRef senderName As
     senderName = title & Trim$(firstName & " " & lastName)
     lastName = title & lastName
 End Sub
+
+'Description:
+'   Returns the name without a title in front of it ("Dr. Art Ross" becomes "Art Ross")
+'In:
+'  name - name of a sender, as getNamesOutOfString returns it
+Public Function NameWithoutTitle(ByVal name As String) As String
+    NameWithoutTitle = Trim$(name)
+
+    Dim titles() As String
+    titles = Split(NAME_TITLES, "/")
+
+    Dim i As Long
+    For i = LBound(titles) To UBound(titles)
+        If LCase$(Left$(NameWithoutTitle, Len(titles(i)) + 1)) = LCase$(titles(i)) & " " Then
+            NameWithoutTitle = Trim$(Mid$(NameWithoutTitle, Len(titles(i)) + 1))
+            Exit Function
+        End If
+    Next
+End Function
 
 Public Function removeDepartment(ByVal tmpName As String) As String
     Dim parts() As String

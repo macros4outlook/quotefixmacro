@@ -2523,7 +2523,8 @@ End Function
 'Returns the color (RGB in hexadecimal) of an author. A new author gets the next color, the user gets OWN_TEXT_COLOR
 Private Function ColorOfAuthor(ByVal author As String, ByVal ownName As String, ByRef authors As String) As String
     If Len(ownName) > 0 Then
-        If LCase$(author) = LCase$(ownName) Then
+        'the quoted header of a mail may name a title which the name of the user does not
+        If LCase$(NameWithoutTitle(author)) = LCase$(NameWithoutTitle(ownName)) Then
             ColorOfAuthor = OWN_TEXT_COLOR
             Exit Function
         End If

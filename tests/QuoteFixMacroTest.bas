@@ -235,7 +235,7 @@ Private Sub condenseHeaderWithBoldLabels()
         ">> Hi Adam,"
 
     Dim processedText As String
-    processedText = QuoteFixMacro.ReFormatText(outlookOutput)
+    processedText = QuoteFixMacro.ReFormatText(outlookOutput, SourceHtml)
 
     Assert.AreEqual expectedResult, processedText
 
